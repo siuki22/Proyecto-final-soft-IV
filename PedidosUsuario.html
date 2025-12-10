@@ -1,0 +1,171 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Pedidos - Usuario</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="inicioUsuario.html">Inicio</a></li>
+            <li><a href="PedidosUsuario.html">Pedidos</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+<h2 class="contenido">Mis Pedidos</h2>
+
+<table class="tabla-inventario" id="tablaPedidos">
+    <tr>
+        <th>ID</th>
+        <th>Artículo</th>
+        <th>Cantidad</th>
+        <th>Fecha</th>
+        <th>Estado</th>
+    </tr>
+</table>
+
+<h2 class="contenido">Hacer un nuevo pedido</h2>
+
+<form class="formulario" id="formPedido">
+
+    <label>Artículo:</label>
+    <select id="articuloSelect" required></select>
+
+    <label>Cantidad:</label>
+    <input type="number" id="cantidad" min="1" required>
+
+    <label>Descripción:</label>
+    <input type="text" id="descripcion">
+
+    <button type="submit" class="btn-login" style="width:200px; margin:auto;">
+        Realizar pedido
+    </button>
+</form>
+
+<script>
+const API_PEDIDO = "http://localhost:5286/api/Pedido";
+const API_ARTICULO = "http://localhost:5286/api/Articulo";
+
+const usuario = JSON.parse(localStorage.getItem("usuario"));
+const idEmpleado = usuario.idEmpleado || usuario.IdEmpleado;
+
+let mapaArticulos = {}; 
+
+// ===========================
+// CARGAR ARTÍCULOS ACTIVOS 
+// ===========================
+async function cargarArticulos() {
+    const res = await fetch(API_ARTICULO);
+    const data = await res.json();
+
+    const select = document.getElementById("articuloSelect");
+    select.innerHTML = "";
+
+    data.forEach(a => {
+        mapaArticulos[a.idArticulo] = a.nombre; 
+
+        if (a.estado === "Activo") {
+            const option = document.createElement("option");
+            option.value = a.idArticulo;
+            option.textContent = a.nombre;
+            select.appendChild(option);
+        }
+    });
+}
+
+// ===============================
+// CARGAR SOLO LOS PEDIDOS DEL USUARIO
+// ===============================
+async function cargarPedidos() {
+    const res = await fetch(API_PEDIDO);
+    const data = await res.json();
+
+    const tabla = document.getElementById("tablaPedidos");
+    tabla.innerHTML = `
+        <tr>
+            <th>ID</th>
+            <th>Artículo</th>
+            <th>Cantidad</th>
+            <th>Fecha</th>
+            <th>Estado</th>
+        </tr>
+    `;
+
+    data.forEach(p => {
+        if (p.idEmpleado === idEmpleado) {
+
+            const nombreArticulo = mapaArticulos[p.idArticulo] || "Sin nombre";
+
+            const estadoTexto = p.estado === "Rechazado"
+                ? "Denegado"
+                : p.estado;
+
+            const fila = `
+                <tr>
+                    <td>${p.idPedido}</td>
+                    <td>${nombreArticulo}</td>
+                    <td>${p.cantidad}</td>
+                    <td>${new Date(p.fechaPedido).toLocaleDateString()}</td>
+                    <td>${estadoTexto}</td>
+                </tr>
+            `;
+
+            tabla.innerHTML += fila;
+        }
+    });
+}
+
+// ===============================
+// ENVIAR NUEVO PEDIDO (100% COMPATIBLE CON TU C#)
+// ===============================
+document.getElementById("formPedido").addEventListener("submit", async function(e){
+    e.preventDefault();
+
+    const nuevoPedido = {
+        idPedido: 0,
+        fechaPedido: new Date().toISOString(),
+        cantidad: parseInt(document.getElementById("cantidad").value),
+        estado: "Pendiente",
+        idArticulo: parseInt(document.getElementById("articuloSelect").value),
+        idEmpleado: idEmpleado
+    };
+
+    try {
+        const res = await fetch(API_PEDIDO, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(nuevoPedido)
+        });
+
+        const texto = await res.text();
+
+        if (!res.ok) {
+            alert("Error real: " + texto);
+            return;
+        }
+
+        alert("Pedido enviado correctamente");
+        location.reload();
+
+    } catch (error) {
+        console.error(error);
+        alert(" Error conectando con la API");
+    }
+});
+
+// ===============================
+// CARGA AUTOMÁTICA CORRECTA
+// ===============================
+window.addEventListener("DOMContentLoaded", async () => {
+    await cargarArticulos(); 
+    await cargarPedidos();   
+});
+</script>
+
+</body>
+</html>

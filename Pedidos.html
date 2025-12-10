@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Pedidos - Admin</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="incioAdmin.html">Inicio</a></li>
+            <li><a href="Inventario.html">Inventario</a></li>
+            <li><a href="Proovedores.html">Proveedores</a></li>
+            <li><a href="Pedidos.html" class="active">Pedidos</a></li>
+            <li><a href="AgregarArticulo.html">Agregar Artículo</a></li>
+            <li><a href="AgregarEmpleado.html">Agregar Empleado</a></li>
+            <li><a href="Alertas.html">Alertas</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+<h2 class="contenido">Pedidos Realizados</h2>
+
+<table class="tabla-inventario">
+    <thead>
+    <tr>
+        <th>N°</th>
+        <th>Artículo</th>
+        <th>Quién lo pidió</th>
+        <th>Cantidad</th>
+        <th>Fecha</th>
+        <th>Estado</th>
+        <th>Acción</th>
+        <th>       </th>
+    </tr>
+    </thead>
+
+    <tbody id="tablaPedidosAdmin"></tbody>
+</table>
+
+<script>
+const API_PEDIDO   = "http://localhost:5286/api/Pedido";
+const API_ARTICULO = "http://localhost:5286/api/Articulo";
+const API_EMPLEADO = "http://localhost:5286/api/Empleado";
+
+let mapaArticulos = {};
+let mapaEmpleados = {};
+
+/* =============================
+   CARGAR ARTÍCULOS
+============================= */
+async function cargarArticulos() {
+    const res = await fetch(API_ARTICULO);
+    const data = await res.json();
+
+    data.forEach(a => {
+        mapaArticulos[a.idArticulo] = {
+            nombre: a.nombre,
+            cantidad: a.cantidad
+        };
+    });
+}
+
+/* =============================
+   CARGAR EMPLEADOS
+============================= */
+async function cargarEmpleados() {
+    const res = await fetch(API_EMPLEADO);
+    const data = await res.json();
+
+    data.forEach(e => {
+        mapaEmpleados[e.idEmpleado] = e.nombre;
+    });
+}
+
+/* =============================
+   CARGAR PEDIDOS ADMIN
+============================= */
+async function cargarPedidosAdmin() {
+    const res = await fetch(API_PEDIDO);
+    const data = await res.json();
+
+    const tabla = document.getElementById("tablaPedidosAdmin");
+    tabla.innerHTML = "";
+
+    data.forEach(p => {
+        const nombreArticulo = mapaArticulos[p.idArticulo]?.nombre || "Sin nombre";
+        const nombreEmpleado = mapaEmpleados[p.idEmpleado] || "Sin nombre";
+
+    const fila = `
+<tr id="pedido-${p.idPedido}">
+    <td>${p.idPedido}</td>
+    <td>${nombreArticulo}</td>
+    <td>${nombreEmpleado}</td>
+    <td>${p.cantidad}</td>
+    <td>${new Date(p.fechaPedido).toLocaleString()}</td>
+    <td id="estado-${p.idPedido}">${p.estado}</td>
+    <td>
+        <button class="aprobar" onclick="aprobarPedido(${p.idPedido}, ${p.idArticulo}, ${p.cantidad})">Aprobar</button>
+        <button class="rechazar" onclick="rechazarPedido(${p.idPedido})">Rechazar</button>
+    </td>
+    <td>
+        <button class="ocultar-btn" onclick="ocultarPedido(${p.idPedido})">✖</button>
+    </td>
+</tr>
+`;
+
+
+        tabla.innerHTML += fila;
+    });
+}
+
+/* ==================
+    APROBAR PEDIDO 
+===================== */
+async function aprobarPedido(idPedido, idArticulo, cantidad) {
+    try {
+       
+        const res = await fetch(`${API_PEDIDO}/${idPedido}/estado/Completado`, {
+            method: "PATCH",
+            headers: { "Content-Type": "application/json" }
+        });
+
+        if (!res.ok) {
+            const txt = await res.text();
+            alert("Error al aprobar el pedido: " + txt);
+            return;
+        }
+
+        
+        const urlQuery = `${API_ARTICULO}/${idArticulo}/ajustar-cantidad?cantidad=${-cantidad}`;
+        let resPatch = await fetch(urlQuery, { method: "PATCH" });
+
+   
+        if (!resPatch.ok) {
+         
+            resPatch = await fetch(`${API_ARTICULO}/${idArticulo}/ajustar-cantidad`, {
+                method: "PATCH",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify({ cantidad: -cantidad })
+            });
+        }
+
+        if (!resPatch.ok) {
+            const txt = await resPatch.text();
+            alert("Error al ajustar el inventario: " + txt);
+            return;
+        }
+
+        // Actualizar visual del pedido
+        const estadoEl = document.getElementById(`estado-${idPedido}`);
+        if (estadoEl) {
+            estadoEl.textContent = "Completado";
+            estadoEl.className = "stock-ok";
+        }
+
+     
+        try {
+            const payload = { idArticulo: idArticulo, cambio: -cantidad, ts: Date.now() };
+            localStorage.setItem("inventario_actualizado", JSON.stringify(payload));
+        } catch (e) {
+            console.warn("No se pudo usar localStorage para notificar:", e);
+        }
+
+        try {
+            if (typeof cargarInventario === "function") {
+                await cargarInventario();
+            }
+        } catch (e) {
+            console.warn("Error recargando inventario:", e);
+        }
+
+        alert(" Pedido aprobado y stock actualizado");
+    } catch (error) {
+        console.error("Error en aprobarPedido:", error);
+        alert("Error al aprobar el pedido: " + (error.message || error));
+    }
+}
+
+/* =============================
+   RECHAZAR PEDIDO
+============================= */
+async function rechazarPedido(idPedido) {
+
+    const res = await fetch(`${API_PEDIDO}/${idPedido}/estado/Rechazado`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" }
+    });
+
+    if (res.ok) {
+        document.getElementById(`estado-${idPedido}`).textContent = "Rechazado";
+        alert("Pedido rechazado");
+    }
+}
+
+/* =============================
+   CARGA AUTOMÁTICA
+============================= */
+window.addEventListener("DOMContentLoaded", async () => {
+    await cargarArticulos();
+    await cargarEmpleados();
+    await cargarPedidosAdmin();
+});
+
+async function ocultarPedido(idPedido) {
+    if (!confirm("¿Deseas ocultar este pedido?")) return;
+
+    try {
+        const res = await fetch(`${API_PEDIDO}/${idPedido}`, {
+            method: "DELETE"
+        });
+
+        if (!res.ok) {
+            const txt = await res.text();
+            alert("Error al ocultar el pedido: " + txt);
+            return;
+        }
+
+        // Ocultar visualmente la fila
+        const fila = document.getElementById(`pedido-${idPedido}`);
+        if (fila) fila.style.display = "none";
+
+    } catch (error) {
+        console.error(error);
+        alert("Error al ocultar el pedido");
+    }
+}
+
+
+</script>
+
+</body>
+</html>

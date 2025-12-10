@@ -1,0 +1,69 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Alertas</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="incioAdmin.html">Inicio</a></li>
+            <li><a href="Inventario.html">Inventario</a></li>
+            <li><a href="Proovedores.html">Proveedores</a></li>
+            <li><a href="Pedidos.html">Pedidos</a></li>
+            <li><a href="AgregarArticulo.html">Agregar Artículo</a></li>
+            <li><a href="AgregarEmpleado.html" class="active">Agregar Empleado</a></li>
+            <li><a href="Alertas.html">Alertas</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+
+<h2 class="contenido">Alertas</h2>
+
+
+<table class="tabla-inventario" id="tablaAlertas">
+    <tr>
+        <th>Alerta</th>
+        <th>Detalle</th>
+        <th>Fecha</th>
+    </tr>
+</table>
+
+<p id="msg"></p>
+
+<script>
+const API_ALERTAS = "http://localhost:5286/api/Alerta";
+
+async function cargarAlertas() {
+    try {
+        const res = await fetch(API_ALERTAS);
+        const data = await res.json();
+
+        const tabla = document.getElementById("tablaAlertas");
+
+        data.forEach(alerta => {
+            const fila = `
+                <tr id="alerta-${alerta.idAlerta}">
+                    <td>${alerta.tipo}</td>
+                    <td>${alerta.mensaje}</td>
+                    <td>${new Date(alerta.fecha).toLocaleDateString()}</td>
+                </tr>
+            `;
+            tabla.innerHTML += fila;
+        });
+
+    } catch (error) {
+        document.getElementById("msg").textContent =
+            "Error al cargar las alertas";
+    }
+}
+
+cargarAlertas();
+</script>
+
+</body>
+</html>

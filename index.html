@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Login - InnovaStock</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+  <main class="login-page">
+    <section class="login-card" aria-labelledby="titulo-login">
+      <h1 id="titulo-login">InnovaStock - Iniciar sesión</h1>
+
+      <form id="login-form" class="login-form" autocomplete="on" novalidate>
+        <label for="usuario">Usuario</label>
+        <input id="usuario" name="usuario" type="text" placeholder="Usuario" required minlength="3" />
+
+        <label for="contrasena">Contraseña</label>
+        <input id="contrasena" name="contrasena" type="password" placeholder="●●●●●●" required minlength="6" />
+
+        <button type="submit" id="btn-login" class="btn-login">Entrar</button>
+
+        <p id="msg" role="status" aria-live="polite" style="margin-top:.6rem;color:#b00020;"></p>
+      </form>
+
+      <p class="help">¿Olvidaste la contraseña? <a href="#">Recuperarla</a></p>
+    </section>
+  </main>
+  <script>
+const API_BASE = 'http://localhost:5286'; 
+const LOGIN_ENDPOINT = API_BASE + '/api/Empleado/login';
+
+function setMessage(text, error = true){
+  const msg = document.getElementById('msg');
+  msg.textContent = text;
+  msg.style.color = error ? 'red' : 'green';
+}
+
+document.getElementById('login-form').addEventListener('submit', async function(e){
+  e.preventDefault();
+
+  const usuario = document.getElementById('usuario').value;
+  const contrasena = document.getElementById('contrasena').value;
+  const btn = document.getElementById('btn-login');
+
+  if(!usuario || !contrasena){
+    setMessage("Completa todos los campos");
+    return;
+  }
+
+  btn.disabled = true;
+  btn.textContent = "Validando...";
+
+  try {
+    const response = await fetch(LOGIN_ENDPOINT, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({
+        Usuario: usuario,
+        Contrasena: contrasena
+      })
+    });
+
+    if (!response.ok) {
+      setMessage("Usuario o contraseña incorrectos");
+      return;
+    }
+
+    const data = await response.json();
+
+  
+    localStorage.setItem("usuario", JSON.stringify(data));
+
+    setMessage("Iniciando Sesion, redirigiendo...", false);
+
+    
+    setTimeout(() => {
+      if (data.idEmpleado === 1) {
+       
+        window.location.href = "incioAdmin.html";
+      } else {
+     
+        window.location.href = "inicioUsuario.html";
+      }
+    }, 800);
+
+  } catch (error) {
+    console.error(error);
+    setMessage("Error conectando con la API (revisa que esté encendida)");
+  } finally {
+    btn.disabled = false;
+    btn.textContent = "Entrar";
+  }
+});
+</script>
+
+
+
+</body>
+</html>

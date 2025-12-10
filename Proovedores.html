@@ -1,0 +1,168 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Proveedores - InnovaStock</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+  
+    <link rel="stylesheet" href="styles.css">
+
+</head>
+<body>
+
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="incioAdmin.html">Inicio</a></li>
+            <li><a href="Inventario.html">Inventario</a></li>
+            <li><a href="Proovedores.html">Proveedores</a></li>
+            <li><a href="Pedidos.html">Pedidos</a></li>
+            <li><a href="AgregarArticulo.html">Agregar Artículo</a></li>
+            <li><a href="AgregarEmpleado.html" class="active">Agregar Empleado</a></li>
+            <li><a href="Alertas.html">Alertas</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main class="contenido">
+
+    <h2>Lista de Proveedores</h2>
+
+    <table class="tabla-inventario">
+        <thead>
+            <tr>
+                <th>Proveedor</th>
+                <th>Teléfono</th>
+                <th>Correo</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody id="tablaProveedores"></tbody>
+    </table>
+
+ 
+    <details class="desplegable">
+        <summary class="btn-desplegar">➕ Agregar Proveedor</summary>
+
+        <form class="formulario" id="formProveedor">
+            <label>Nombre del Proveedor:</label>
+            <input type="text" id="nombre" required>
+
+            <label>Teléfono:</label>
+            <input type="text" id="telefono">
+
+            <label>Correo:</label>
+            <input type="email" id="correo">
+
+            <label>Estado:</label>
+            <select id="estado" class="select-estado">
+                <option value="Activo">Activo</option>
+                <option value="Suspendido">Suspendido</option>
+            </select>
+
+            <button type="submit">Guardar Proveedor</button>
+        </form>
+    </details>
+
+</main>
+
+<script>
+const API = "http://localhost:5286/api/Proveedor";
+
+async function cargarProveedores() {
+    try {
+        const res = await fetch(API);
+        if (!res.ok) throw new Error("Error API");
+
+        const data = await res.json();
+        const tabla = document.getElementById("tablaProveedores");
+
+        tabla.innerHTML = "";
+
+        data.forEach(p => {
+            tabla.innerHTML += `
+                <tr id="proveedor-${p.idProveedor}">
+                    <td>${p.nombre}</td>
+                    <td>${p.telefono ?? ""}</td>
+                    <td>${p.correo ?? ""}</td>
+                    <td>
+                        <select class="select-estado" onchange="cambiarEstadoProveedor(${p.idProveedor}, this.value)">
+                            <option value="Activo" ${p.estado === "Activo" ? "selected" : ""}>Activo</option>
+                            <option value="Suspendido" ${p.estado === "Suspendido" ? "selected" : ""}>Suspendido</option>
+                        </select>
+                    </td>
+                </tr>
+            `;
+        });
+
+    } catch (error) {
+        console.error(error);
+    }
+}
+
+document.getElementById("formProveedor").addEventListener("submit", async function(e) {
+    e.preventDefault();
+
+    const proveedor = {
+        nombre: document.getElementById("nombre").value,
+        telefono: document.getElementById("telefono").value,
+        correo: document.getElementById("correo").value,
+        estado: document.getElementById("estado").value
+    };
+
+    try {
+        const res = await fetch(API, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(proveedor)
+        });
+
+        if (!res.ok) return;
+
+        document.getElementById("formProveedor").reset();
+        cargarProveedores();
+
+    } catch (error) {
+        console.error(error);
+    }
+});
+
+window.addEventListener("DOMContentLoaded", cargarProveedores);
+
+
+async function cambiarEstadoProveedor(idProveedor, nuevoEstado) {
+    try {
+        if (nuevoEstado === "Suspendido") {
+            if (!confirm("¿Deseas suspender este proveedor?")) return;
+            const res = await fetch(`${API}/${idProveedor}`, { method: "DELETE" });
+
+            if (!res.ok) return;
+
+            const fila = document.getElementById(`proveedor-${idProveedor}`);
+            if (fila) fila.style.display = "none";
+
+            return;
+        }
+
+        if (nuevoEstado === "Activo") {
+            const body = { estado: "Activo" };
+
+            await fetch(`${API}/${idProveedor}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(body)
+            });
+
+            cargarProveedores();
+        }
+
+    } catch (err) {
+        console.error(err);
+    }
+}
+</script>
+
+</body>
+</html>

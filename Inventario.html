@@ -1,0 +1,146 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <title>Dashboard Inventario - InnovaStock</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <!-- CSS global -->
+    <link rel="stylesheet" href="styles.css">
+
+    <!-- CSS exclusivo del Dashboard -->
+    <link rel="stylesheet" href="dashboard.css">
+</head>
+
+<body>
+
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="incioAdmin.html">Inicio</a></li>
+            <li><a href="Inventario.html" class="active">Inventario</a></li>
+            <li><a href="Proovedores.html">Proveedores</a></li>
+            <li><a href="Pedidos.html">Pedidos</a></li>
+            <li><a href="AgregarArticulo.html">Agregar Artículo</a></li>
+            <li><a href="AgregarEmpleado.html">Agregar Empleado</a></li>
+            <li><a href="Alertas.html">Alertas</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+<main class="contenido">
+    <h1>📊 Dashboard de Inventario</h1>
+
+    
+    <section class="dashboard-container">
+        <div class="card">
+            <h3>Total de Artículos</h3>
+            <div id="cardTotal" class="card-number">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Artículos Bajos</h3>
+            <div id="cardBajo" class="card-number">0</div>
+        </div>
+
+        <div class="card">
+            <h3>Artículos Agotados</h3>
+            <div id="cardAgotado" class="card-number">0</div>
+        </div>
+    </section>
+
+    
+    <div id="alertasRapidas"></div>
+
+   
+    <h2>Inventario General</h2>
+
+    <table class="tabla-inventario">
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Artículo</th>
+                <th>Proveedor</th>
+                <th>Cantidad</th>
+                <th>Estado</th>
+            </tr>
+        </thead>
+        <tbody id="tablaInventario"></tbody>
+    </table>
+
+</main>
+
+<script>
+const API_ARTICULO = "http://localhost:5286/api/Articulo";
+const API_PROVEEDOR = "http://localhost:5286/api/Proveedor";
+const API_ALERTA = "http://localhost:5286/api/Alerta";
+
+/* ===============================
+      CARGAR DASHBOARD COMPLETO
+================================*/
+async function cargarDashboard() {
+    const resArt = await fetch(API_ARTICULO);
+    const articulos = await resArt.json();
+
+    const totales = {
+        total: articulos.length,
+        bajo: articulos.filter(a => a.cantidad <= a.stockMinimo && a.cantidad > 0).length,
+        agotado: articulos.filter(a => a.cantidad === 0).length
+    };
+
+    document.getElementById("cardTotal").textContent = totales.total;
+    document.getElementById("cardBajo").textContent = totales.bajo;
+    document.getElementById("cardAgotado").textContent = totales.agotado;
+
+    cargarInventario(articulos);
+}
+
+/* ===============================
+          TABLA INVENTARIO
+================================*/
+async function cargarInventario(articulos) {
+
+    const proveedores = await (await fetch(API_PROVEEDOR)).json();
+    const mapa = {};
+    proveedores.forEach(p => mapa[p.idProveedor] = p.nombre);
+
+    const tabla = document.getElementById("tablaInventario");
+    tabla.innerHTML = "";
+
+    let alertasHTML = "";
+
+    for (const art of articulos) {
+        const proveedor = mapa[art.idProveedor] || "Sin proveedor";
+
+        let estado = `<span class="stock-ok">Disponible</span>`;
+
+        if (art.cantidad <= art.stockMinimo && art.cantidad > 0) {
+            estado = `<span class="stock-low">Bajo</span>`;
+            alertasHTML += `<div class="alert-box">⚠️ ${art.nombre} está bajo de stock (${art.cantidad})</div>`;
+        }
+
+        if (art.cantidad === 0) {
+            estado = `<span class="stock-out">Agotado</span>`;
+            alertasHTML += `<div class="alert-box"> ${art.nombre} está agotado</div>`;
+        }
+
+        tabla.innerHTML += `
+            <tr>
+                <td>${art.idArticulo}</td>
+                <td>${art.nombre}</td>
+                <td>${proveedor}</td>
+                <td>${art.cantidad}</td>
+                <td>${estado}</td>
+            </tr>
+        `;
+    }
+
+    document.getElementById("alertasRapidas").innerHTML = alertasHTML;
+}
+
+window.addEventListener("DOMContentLoaded", cargarDashboard);
+</script>
+
+</body>
+</html>

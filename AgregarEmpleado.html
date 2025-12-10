@@ -1,0 +1,82 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>AgregarEmpleado</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+<header class="topbar">
+    <nav class="menu">
+        <ul>
+            <li><a href="incioAdmin.html">Inicio</a></li>
+            <li><a href="Inventario.html">Inventario</a></li>
+            <li><a href="Proovedores.html">Proveedores</a></li>
+            <li><a href="Pedidos.html">Pedidos</a></li>
+            <li><a href="AgregarArticulo.html">Agregar Artículo</a></li>
+            <li><a href="AgregarEmpleado.html" class="active">Agregar Empleado</a></li>
+            <li><a href="Alertas.html">Alertas</a></li>
+            <li><a href="index.html">Sesión</a></li>
+        </ul>
+    </nav>
+</header>
+
+<h2 class="contenido">Agregar Nuevo Empleado (Líder)</h2>
+
+<form class="formulario" id="formEmpleado">
+
+    <label>Nombre Completo</label>
+    <input type="text" id="nombre" required>
+
+    <label>Correo</label>
+    <input type="email" id="correo" required>
+
+    <label>Usuario</label>
+    <input type="text" id="usuario" required>
+
+    <label>Contraseña</label>
+    <input type="password" id="contrasena" required>
+
+    <button type="submit" class="btn-login">Registrar Empleado</button>
+
+</form>
+
+
+<p id="msg" style="text-align:center; font-size:18px; margin-top:10px;"></p>
+
+<script>
+const API_EMPLEADO = "http://localhost:5286/api/Empleado";
+
+document.getElementById("formEmpleado").addEventListener("submit", async e => {
+    e.preventDefault();
+
+    const empleado = {
+        nombre: document.getElementById("nombre").value,
+        usuario: document.getElementById("usuario").value,
+        contrasena: document.getElementById("contrasena").value,
+        cargo: "Lider",
+        estado: "Activo"
+    };
+
+    const res = await fetch(API_EMPLEADO, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(empleado)
+    });
+
+    const msg = document.getElementById("msg");
+
+    if (res.ok) {
+        msg.style.color = "green";
+        msg.textContent = "Empleado registrado correctamente como Líder";
+        e.target.reset();
+    } else {
+        const error = await res.text();
+        msg.style.color = "red";
+        msg.textContent = "Error: " + error;
+    }
+});
+</script>
+
+</body>
+</html>
